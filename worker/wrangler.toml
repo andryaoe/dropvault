@@ -8,5 +8,5 @@ bucket_name = "dropvault-videos"
 
 [vars]
 # Nanti setelah GitHub Pages aktif, ganti "*" dengan "https://username.github.io"
-ALLOWED_ORIGIN = "*"
+ALLOWED_ORIGIN = "https://andryaoe.github.io"
 PUBLIC_LIBRARY = "false"
