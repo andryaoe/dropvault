@@ -1,0 +1,12 @@
+name = "dropvault-api"
+main = "src/index.js"
+compatibility_date = "2025-12-01"
+
+[[r2_buckets]]
+binding = "VIDEOS_BUCKET"
+bucket_name = "dropvault-videos"
+
+[vars]
+# Nanti setelah GitHub Pages aktif, ganti "*" dengan "https://username.github.io"
+ALLOWED_ORIGIN = "*"
+PUBLIC_LIBRARY = "false"
