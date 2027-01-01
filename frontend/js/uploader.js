@@ -9,17 +9,20 @@ export function validateFile(file) {
 }
 
 export async function generateThumbnailBlob(file) {
-  if (file.type.startsWith("image/") && file.type !== "image/svg+xml") {
+  const isSvg = file.type === "image/svg+xml" || /\.svg$/i.test(file.name);
+  if (file.type.startsWith("image/") || isSvg) {
     return new Promise((resolve) => {
       const img = new Image();
       const url = URL.createObjectURL(file);
       img.onload = () => {
         try {
           const canvas = document.createElement("canvas");
+          const w = img.naturalWidth || img.width || 480;
+          const h = img.naturalHeight || img.height || 270;
           const maxW = 480;
-          const scale = Math.min(1, maxW / (img.width || maxW));
-          canvas.width = Math.round((img.width || maxW) * scale);
-          canvas.height = Math.round((img.height || 270) * scale);
+          const scale = Math.min(1, maxW / w);
+          canvas.width = Math.max(1, Math.round(w * scale));
+          canvas.height = Math.max(1, Math.round(h * scale));
           canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
           canvas.toBlob((blob) => {
             URL.revokeObjectURL(url);
@@ -152,7 +155,7 @@ export class VideoUploader {
 
     const thumbBlob = await generateThumbnailBlob(file);
     const hasThumb = Boolean(thumbBlob);
-    const mimeType = file.type || "application/octet-stream";
+    const mimeType = file.type || (/\.svg$/i.test(file.name) ? "image/svg+xml" : "application/octet-stream");
 
     const report = (loaded) => {
       const elapsedSec = Math.max(0.2, (Date.now() - startedAt) / 1000);

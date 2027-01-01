@@ -101,7 +101,7 @@ export async function loadWatchView(fileId, { onCopy, onToast }) {
     const videoEl = document.getElementById("main-player");
     videoEl.src = streamUrl;
     videoEl.classList.remove("hidden");
-  } else if (f.kind === "image" && mime !== "image/svg+xml" && !name.endsWith(".svg")) {
+  } else if (f.kind === "image" || name.endsWith(".svg")) {
     const imgEl = document.getElementById("image-preview");
     imgEl.src = streamUrl;
     imgEl.classList.remove("hidden");

@@ -16,18 +16,30 @@ const SAFE_INLINE_MIMES = new Set([
 ]);
 
 function getSafeInlineHeaders(obj) {
-  const rawMime = (obj.httpMetadata?.contentType || obj.customMetadata?.mimeType || "application/octet-stream").toLowerCase();
-  const isMedia = rawMime.startsWith("video/") || rawMime.startsWith("audio/");
-  const isSafe = isMedia || SAFE_INLINE_MIMES.has(rawMime);
+  const originalName = obj.customMetadata?.originalName || "download.bin";
+  const lowerName = originalName.toLowerCase();
+  let rawMime = (obj.httpMetadata?.contentType || obj.customMetadata?.mimeType || "application/octet-stream").toLowerCase();
 
-  if (isSafe) {
+  if (lowerName.endsWith(".svg")) {
+    rawMime = "image/svg+xml";
+  }
+
+  if (rawMime === "image/svg+xml") {
+    return {
+      "Content-Type": "image/svg+xml; charset=utf-8",
+      "Content-Security-Policy": "sandbox; default-src 'none'; style-src 'unsafe-inline'",
+      "X-Content-Type-Options": "nosniff"
+    };
+  }
+
+  const isMedia = rawMime.startsWith("video/") || rawMime.startsWith("audio/");
+  if (isMedia || SAFE_INLINE_MIMES.has(rawMime)) {
     return {
       "Content-Type": rawMime,
       "X-Content-Type-Options": "nosniff"
     };
   }
 
-  const originalName = obj.customMetadata?.originalName || "download.bin";
   const asciiFallback = originalName.replace(/[^\w.\- ]+/g, "_");
   return {
     "Content-Type": "application/octet-stream",
