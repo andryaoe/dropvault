@@ -49,3 +49,38 @@ export async function verifySession() {
 
 export const fetchVideos = () => apiFetch("/api/videos");
 export const deleteVideoById = (id) => apiFetch(`/api/videos/${encodeURIComponent(id)}`, { method: "DELETE" });
+
+// Collections: one share link for many files. Management calls require the
+// admin token (attached by apiFetch); the public read works for guests and
+// only returns published collections.
+export const fetchCollections = () => apiFetch("/api/collections");
+
+export const createCollection = (payload) => apiFetch("/api/collections", {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify(payload)
+});
+
+export const updateCollection = (slug, payload) => apiFetch(`/api/collections/${encodeURIComponent(slug)}`, {
+  method: "PUT",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify(payload)
+});
+
+export const deleteCollection = (slug) => apiFetch(`/api/collections/${encodeURIComponent(slug)}`, {
+  method: "DELETE"
+});
+
+export async function fetchPublicCollection(slug, password = "") {
+  const headers = {};
+  if (password) headers["X-Collection-Password"] = password;
+  const res = await fetch(`${getApiBaseUrl()}/api/collections/${encodeURIComponent(slug)}`, { headers });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const err = new Error(data.error || `Request failed (${res.status})`);
+    err.status = res.status;
+    err.passwordRequired = Boolean(data.passwordRequired);
+    throw err;
+  }
+  return data.collection;
+}

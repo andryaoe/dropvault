@@ -32,6 +32,28 @@ export function buildShareUrl(id) {
   return url.toString();
 }
 
+// The canonical collection share link is served by the Worker so it carries
+// per-collection Open Graph tags for link previews.
+export function buildCollectionShareUrl(slug) {
+  return `${getApiBaseUrl()}/c/${encodeURIComponent(slug)}`;
+}
+
+// Same collection rendered by this GitHub Pages frontend.
+export function buildCollectionPageUrl(slug) {
+  const url = new URL(window.location.href);
+  url.search = `?c=${encodeURIComponent(slug)}`;
+  url.hash = "";
+  return url.toString();
+}
+
+export function getKindLabel(kind) {
+  if (kind === "video") return "Video";
+  if (kind === "image") return "Image";
+  if (kind === "audio") return "Audio";
+  if (kind === "document") return "Document";
+  return "File";
+}
+
 export function getStreamUrl(id) {
   return `${getApiBaseUrl()}/api/videos/${encodeURIComponent(id)}/stream`;
 }

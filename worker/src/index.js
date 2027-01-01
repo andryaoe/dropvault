@@ -15,6 +15,15 @@ import {
   handleVideoDownload,
   handleThumbGet
 } from "./stream.js";
+import {
+  handleListCollections,
+  handleCreateCollection,
+  handleUpdateCollection,
+  handleDeleteCollection,
+  handlePublicCollection,
+  handleCollectionPage,
+  removeFileFromCollections
+} from "./collections.js";
 
 async function listAllVideos(env) {
   const videos = [];
@@ -75,6 +84,22 @@ export default {
       const matchThumbGet = path.match(/^\/api\/videos\/([^/]+)\/thumb$/);
       if (matchThumbGet && method === "GET") return handleThumbGet(request, env, decodeURIComponent(matchThumbGet[1]));
 
+      // Public collection share page with Open Graph tags, served by the
+      // Worker so link previews work (GitHub Pages cannot render OG tags
+      // per collection). POST is the password-unlock form submission.
+      const matchCollectionPage = path.match(/^\/c\/([^/]+)$/);
+      if (matchCollectionPage && (method === "GET" || method === "POST")) {
+        return handleCollectionPage(request, env, decodeURIComponent(matchCollectionPage[1]), url);
+      }
+
+      // Public collection data for the GitHub Pages frontend (?c=<slug>).
+      // Only published, non-expired collections are returned; password
+      // collections additionally require the collection password.
+      const matchPublicCollection = path.match(/^\/api\/collections\/([^/]+)$/);
+      if (matchPublicCollection && method === "GET") {
+        return handlePublicCollection(request, env, decodeURIComponent(matchPublicCollection[1]), url);
+      }
+
       if (path === "/api/videos" && method === "GET") {
         if (env.PUBLIC_LIBRARY !== "true") {
           const isAdmin = await verifyAdminRequest(request, env);
@@ -97,6 +122,21 @@ export default {
       const matchThumbPut = path.match(/^\/api\/videos\/([^/]+)\/thumb$/);
       if (matchThumbPut && method === "PUT") return handleThumbUpload(request, env, decodeURIComponent(matchThumbPut[1]));
 
+      // Collection management is admin-only (checked above).
+      if (path === "/api/collections" && method === "GET") {
+        return handleListCollections(request, env);
+      }
+      if (path === "/api/collections" && method === "POST") {
+        return handleCreateCollection(request, env);
+      }
+      const matchCollectionAdmin = path.match(/^\/api\/collections\/([^/]+)$/);
+      if (matchCollectionAdmin && method === "PUT") {
+        return handleUpdateCollection(request, env, decodeURIComponent(matchCollectionAdmin[1]));
+      }
+      if (matchCollectionAdmin && method === "DELETE") {
+        return handleDeleteCollection(request, env, decodeURIComponent(matchCollectionAdmin[1]));
+      }
+
       const matchDelete = path.match(/^\/api\/videos\/([^/]+)$/);
       if (matchDelete && method === "DELETE") {
         const id = decodeURIComponent(matchDelete[1]);
@@ -104,6 +144,9 @@ export default {
           env.VIDEOS_BUCKET.delete(`videos/${id}`),
           env.VIDEOS_BUCKET.delete(`thumbs/${id}.jpg`)
         ]);
+        // Keep collections consistent: a deleted file disappears from
+        // every collection that referenced it (best-effort).
+        await removeFileFromCollections(env, id);
         return jsonResponse({ deleted: true, id }, 200, request, env);
       }
 
