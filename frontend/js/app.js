@@ -1,7 +1,7 @@
 import { DEFAULT_CONFIG, getApiBaseUrl, setApiBaseUrl } from "./config.js";
 import { getAuthToken, setAuthToken, loginAdmin, verifySession, fetchVideos, deleteVideoById } from "./api.js";
-import { VideoUploader, validateVideoFile } from "./uploader.js";
-import { formatBytes, formatDate, buildShareUrl, getDownloadUrl, getThumbUrl, loadWatchView } from "./player.js";
+import { VideoUploader, validateFile } from "./uploader.js";
+import { formatBytes, formatDate, getKindIcon, buildShareUrl, getDownloadUrl, getThumbUrl, loadWatchView } from "./player.js";
 
 const state = {
   isAdmin: false,
@@ -26,9 +26,9 @@ function showToast(msg, type = "info") {
 async function copyLink(url) {
   try {
     await navigator.clipboard.writeText(url);
-    showToast("Share link copied!", "success");
+    showToast("Link copied!", "success");
   } catch {
-    window.prompt("Copy this share link:", url);
+    window.prompt("Copy this link:", url);
   }
 }
 
@@ -76,20 +76,25 @@ function renderVideoCard(v) {
   thumb.className = "thumb-box";
   thumb.onclick = () => openWatchMode(v.id, true);
 
+  const icon = getKindIcon(v.kind);
+
   if (v.hasThumb) {
     const img = document.createElement("img");
     img.src = getThumbUrl(v.id);
     img.alt = v.filename;
     img.loading = "lazy";
-    img.onerror = () => { img.remove(); thumb.innerHTML = `<span class="thumb-placeholder">🎬</span>`; };
+    img.onerror = () => { img.remove(); thumb.innerHTML = `<span class="thumb-placeholder">${icon}</span>`; };
     thumb.appendChild(img);
   } else {
-    thumb.innerHTML = `<span class="thumb-placeholder">🎬</span>`;
+    thumb.innerHTML = `<span class="thumb-placeholder">${icon}</span>`;
   }
-  const play = document.createElement("div");
-  play.className = "play-badge";
-  play.textContent = "▶";
-  thumb.appendChild(play);
+
+  if (v.kind === "video") {
+    const play = document.createElement("div");
+    play.className = "play-badge";
+    play.textContent = "▶";
+    thumb.appendChild(play);
+  }
 
   const body = document.createElement("div");
   body.className = "video-body";
@@ -129,7 +134,7 @@ function renderVideoCard(v) {
     if (!confirm(`Delete "${v.filename}" permanently from R2?`)) return;
     try {
       await deleteVideoById(v.id);
-      showToast("Video deleted", "success");
+      showToast("File deleted", "success");
       await loadLibrary();
     } catch (err) {
       showToast(err.message, "error");
@@ -155,7 +160,7 @@ function renderDashboard() {
   recentEl.innerHTML = "";
   const recent = state.videos.slice(0, 4);
   if (recent.length === 0) {
-    recentEl.innerHTML = `<div class="card empty-state"><p class="muted">No videos uploaded yet.</p></div>`;
+    recentEl.innerHTML = `<div class="card empty-state"><p class="muted">No files uploaded yet.</p></div>`;
     return;
   }
   recent.forEach((v) => recentEl.appendChild(renderVideoCard(v)));
@@ -167,9 +172,15 @@ function renderLibrary() {
   container.innerHTML = "";
 
   const q = $("search-input").value.trim().toLowerCase();
+  const typeFilter = $("type-filter-select").value;
   const sort = $("sort-select").value;
 
-  const filtered = state.videos.filter((v) => v.filename.toLowerCase().includes(q));
+  const filtered = state.videos.filter((v) => {
+    const matchesName = v.filename.toLowerCase().includes(q);
+    const matchesType = typeFilter === "all" || (v.kind || "video") === typeFilter;
+    return matchesName && matchesType;
+  });
+
   filtered.sort((a, b) => {
     if (sort === "oldest") return new Date(a.uploadedAt) - new Date(b.uploadedAt);
     if (sort === "largest") return b.size - a.size;
@@ -178,7 +189,7 @@ function renderLibrary() {
   });
 
   if (filtered.length === 0) {
-    container.innerHTML = `<div class="card empty-state"><p class="muted">No matching videos found.</p></div>`;
+    container.innerHTML = `<div class="card empty-state"><p class="muted">No matching files found.</p></div>`;
     return;
   }
   filtered.forEach((v) => container.appendChild(renderVideoCard(v)));
@@ -216,7 +227,7 @@ async function openWatchMode(videoId, pushHistory = false) {
 }
 
 function handleFileSelect(file) {
-  const err = validateVideoFile(file);
+  const err = validateFile(file);
   if (err) {
     showToast(err, "error");
     return;
@@ -240,6 +251,8 @@ function setupEvents() {
         u.searchParams.delete("v");
         history.pushState({}, "", u);
       }
+      $("main-player").pause();
+      $("audio-preview").pause();
       switchView(btn.dataset.view);
     });
   });
@@ -253,10 +266,12 @@ function setupEvents() {
     u.searchParams.delete("v");
     history.pushState({}, "", u);
     $("main-player").pause();
+    $("audio-preview").pause();
     switchView("videos");
   };
 
   $("search-input").oninput = renderLibrary;
+  $("type-filter-select").onchange = renderLibrary;
   $("sort-select").onchange = renderLibrary;
   $("refresh-videos-btn").onclick = loadLibrary;
   $("mode-grid-btn").onclick = () => {
@@ -300,7 +315,7 @@ function setupEvents() {
         $("upload-speed").textContent = `${formatBytes(speedBps)}/s`;
       });
       $("upload-status-pill").textContent = "Completed";
-      showToast("Video uploaded to R2!", "success");
+      showToast("File uploaded to R2!", "success");
       await loadLibrary();
     } catch (err) {
       $("upload-status-pill").textContent = err.name === "AbortError" ? "Cancelled" : "Failed";

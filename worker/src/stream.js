@@ -1,6 +1,41 @@
 import { getCorsHeaders, jsonResponse, errorResponse } from "./cors.js";
 import { formatVideoObject } from "./upload.js";
 
+const SAFE_INLINE_MIMES = new Set([
+  "image/png",
+  "image/jpeg",
+  "image/jpg",
+  "image/webp",
+  "image/gif",
+  "image/avif",
+  "application/pdf",
+  "application/json",
+  "text/plain",
+  "text/markdown",
+  "text/csv"
+]);
+
+function getSafeInlineHeaders(obj) {
+  const rawMime = (obj.httpMetadata?.contentType || obj.customMetadata?.mimeType || "application/octet-stream").toLowerCase();
+  const isMedia = rawMime.startsWith("video/") || rawMime.startsWith("audio/");
+  const isSafe = isMedia || SAFE_INLINE_MIMES.has(rawMime);
+
+  if (isSafe) {
+    return {
+      "Content-Type": rawMime,
+      "X-Content-Type-Options": "nosniff"
+    };
+  }
+
+  const originalName = obj.customMetadata?.originalName || "download.bin";
+  const asciiFallback = originalName.replace(/[^\w.\- ]+/g, "_");
+  return {
+    "Content-Type": "application/octet-stream",
+    "Content-Disposition": `attachment; filename="${asciiFallback}"`,
+    "X-Content-Type-Options": "nosniff"
+  };
+}
+
 function parseByteRange(rangeHeader, totalSize) {
   const match = /^bytes=(\d*)-(\d*)$/.exec((rangeHeader || "").trim());
   if (!match) return null;
@@ -28,7 +63,7 @@ function parseByteRange(rangeHeader, totalSize) {
 
 export async function handleVideoMeta(request, env, id) {
   const head = await env.VIDEOS_BUCKET.head(`videos/${id}`);
-  if (!head) return errorResponse("Video not found", 404, request, env);
+  if (!head) return errorResponse("File not found", 404, request, env);
   return jsonResponse({ video: formatVideoObject(head) }, 200, request, env);
 }
 
@@ -39,13 +74,13 @@ export async function handleVideoStream(request, env, id) {
 
   if (!rangeHeader) {
     const obj = await env.VIDEOS_BUCKET.get(key);
-    if (!obj) return errorResponse("Video not found", 404, request, env);
+    if (!obj) return errorResponse("File not found", 404, request, env);
 
     return new Response(obj.body, {
       status: 200,
       headers: {
         ...cors,
-        "Content-Type": obj.httpMetadata?.contentType || "video/mp4",
+        ...getSafeInlineHeaders(obj),
         "Content-Length": String(obj.size),
         "Accept-Ranges": "bytes",
         "ETag": obj.httpEtag,
@@ -55,7 +90,7 @@ export async function handleVideoStream(request, env, id) {
   }
 
   const head = await env.VIDEOS_BUCKET.head(key);
-  if (!head) return errorResponse("Video not found", 404, request, env);
+  if (!head) return errorResponse("File not found", 404, request, env);
 
   const parsed = parseByteRange(rangeHeader, head.size);
   if (!parsed || parsed.invalid) {
@@ -68,13 +103,13 @@ export async function handleVideoStream(request, env, id) {
   const obj = await env.VIDEOS_BUCKET.get(key, {
     range: { offset: parsed.offset, length: parsed.length }
   });
-  if (!obj) return errorResponse("Video not found", 404, request, env);
+  if (!obj) return errorResponse("File not found", 404, request, env);
 
   return new Response(obj.body, {
     status: 206,
     headers: {
       ...cors,
-      "Content-Type": obj.httpMetadata?.contentType || "video/mp4",
+      ...getSafeInlineHeaders(obj),
       "Content-Range": `bytes ${parsed.offset}-${parsed.end}/${head.size}`,
       "Content-Length": String(parsed.length),
       "Accept-Ranges": "bytes",
@@ -86,9 +121,9 @@ export async function handleVideoStream(request, env, id) {
 
 export async function handleVideoDownload(request, env, id) {
   const obj = await env.VIDEOS_BUCKET.get(`videos/${id}`);
-  if (!obj) return errorResponse("Video not found", 404, request, env);
+  if (!obj) return errorResponse("File not found", 404, request, env);
 
-  const originalName = obj.customMetadata?.originalName || `${id}.mp4`;
+  const originalName = obj.customMetadata?.originalName || `${id}.bin`;
   const asciiFallback = originalName.replace(/[^\w.\- ]+/g, "_");
   const encodedName = encodeURIComponent(originalName);
 
@@ -96,9 +131,10 @@ export async function handleVideoDownload(request, env, id) {
     status: 200,
     headers: {
       ...getCorsHeaders(request, env),
-      "Content-Type": obj.httpMetadata?.contentType || "application/octet-stream",
+      "Content-Type": "application/octet-stream",
       "Content-Length": String(obj.size),
       "Content-Disposition": `attachment; filename="${asciiFallback}"; filename*=UTF-8''${encodedName}`,
+      "X-Content-Type-Options": "nosniff",
       "Cache-Control": "no-store"
     }
   });
@@ -114,6 +150,7 @@ export async function handleThumbGet(request, env, id) {
       ...getCorsHeaders(request, env),
       "Content-Type": "image/jpeg",
       "Content-Length": String(obj.size),
+      "X-Content-Type-Options": "nosniff",
       "Cache-Control": "public, max-age=86400"
     }
   });

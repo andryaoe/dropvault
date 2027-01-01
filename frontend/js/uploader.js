@@ -1,19 +1,47 @@
 import { DEFAULT_CONFIG, getApiBaseUrl } from "./config.js";
 import { getAuthToken } from "./api.js";
 
-const ALLOWED_EXT = [".mp4", ".mov", ".webm", ".mkv", ".m4v"];
-
-export function validateVideoFile(file) {
+export function validateFile(file) {
   if (!file) return "No file selected.";
-  const lower = file.name.toLowerCase();
-  const validType = file.type.startsWith("video/") || ALLOWED_EXT.some((e) => lower.endsWith(e));
-  if (!validType) return "Unsupported file type. Use MP4, MOV, WebM, or MKV.";
   if (file.size <= 0) return "File is empty.";
   if (file.size > DEFAULT_CONFIG.MAX_FILE_SIZE) return "File exceeds 5 GB limit.";
   return null;
 }
 
 export async function generateThumbnailBlob(file) {
+  if (file.type.startsWith("image/") && file.type !== "image/svg+xml") {
+    return new Promise((resolve) => {
+      const img = new Image();
+      const url = URL.createObjectURL(file);
+      img.onload = () => {
+        try {
+          const canvas = document.createElement("canvas");
+          const maxW = 480;
+          const scale = Math.min(1, maxW / (img.width || maxW));
+          canvas.width = Math.round((img.width || maxW) * scale);
+          canvas.height = Math.round((img.height || 270) * scale);
+          canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+          canvas.toBlob((blob) => {
+            URL.revokeObjectURL(url);
+            resolve(blob);
+          }, "image/jpeg", 0.82);
+        } catch {
+          URL.revokeObjectURL(url);
+          resolve(null);
+        }
+      };
+      img.onerror = () => {
+        URL.revokeObjectURL(url);
+        resolve(null);
+      };
+      img.src = url;
+    });
+  }
+
+  if (!file.type.startsWith("video/") && !/\.(mp4|mov|webm|mkv|m4v)$/i.test(file.name)) {
+    return null;
+  }
+
   return new Promise((resolve) => {
     const video = document.createElement("video");
     const url = URL.createObjectURL(file);
@@ -28,15 +56,13 @@ export async function generateThumbnailBlob(file) {
     };
 
     const timer = setTimeout(() => cleanup(null), 6000);
-
     video.preload = "metadata";
     video.muted = true;
     video.playsInline = true;
     video.src = url;
 
     video.onloadeddata = () => {
-      const targetTime = Math.min(1, (video.duration || 2) / 2);
-      video.currentTime = targetTime;
+      video.currentTime = Math.min(1, (video.duration || 2) / 2);
     };
 
     video.onseeked = () => {
@@ -47,8 +73,7 @@ export async function generateThumbnailBlob(file) {
         const scale = Math.min(1, maxW / (video.videoWidth || maxW));
         canvas.width = Math.round((video.videoWidth || 480) * scale);
         canvas.height = Math.round((video.videoHeight || 270) * scale);
-        const ctx = canvas.getContext("2d");
-        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+        canvas.getContext("2d").drawImage(video, 0, 0, canvas.width, canvas.height);
         canvas.toBlob((blob) => cleanup(blob), "image/jpeg", 0.78);
       } catch {
         cleanup(null);
@@ -127,7 +152,7 @@ export class VideoUploader {
 
     const thumbBlob = await generateThumbnailBlob(file);
     const hasThumb = Boolean(thumbBlob);
-    const mimeType = file.type || "video/mp4";
+    const mimeType = file.type || "application/octet-stream";
 
     const report = (loaded) => {
       const elapsedSec = Math.max(0.2, (Date.now() - startedAt) / 1000);
@@ -136,7 +161,7 @@ export class VideoUploader {
       onProgress({ loaded, total: file.size, percent, speedBps });
     };
 
-    let createdVideo = null;
+    let createdFile = null;
 
     if (file.size <= DEFAULT_CONFIG.MULTIPART_THRESHOLD) {
       const res = await xhrSend({
@@ -153,7 +178,7 @@ export class VideoUploader {
         registerXhr: (x) => { this.activeXhr = x; },
         onProgress: (loaded) => report(loaded)
       });
-      createdVideo = res.video;
+      createdFile = res.video;
     } else {
       const createRes = await fetch(`${baseUrl}/api/upload/create`, {
         method: "POST",
@@ -223,12 +248,12 @@ export class VideoUploader {
       if (!completeRes.ok) throw new Error(completeJson.error || "Failed to complete upload");
 
       this.multipartSession = null;
-      createdVideo = completeJson.video;
+      createdFile = completeJson.video;
     }
 
-    if (thumbBlob && createdVideo?.id) {
+    if (thumbBlob && createdFile?.id) {
       try {
-        await fetch(`${baseUrl}/api/videos/${encodeURIComponent(createdVideo.id)}/thumb`, {
+        await fetch(`${baseUrl}/api/videos/${encodeURIComponent(createdFile.id)}/thumb`, {
           method: "PUT",
           headers: {
             "Authorization": `Bearer ${token}`,
@@ -239,6 +264,6 @@ export class VideoUploader {
       } catch {}
     }
 
-    return createdVideo;
+    return createdFile;
   }
 }

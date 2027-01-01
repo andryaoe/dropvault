@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#0b0c10" />
-  <title>DropVault — Personal Video Hosting</title>
+  <title>DropVault — Personal Cloud & File Hosting</title>
   <link rel="stylesheet" href="css/styles.css" />
 </head>
 <body>
@@ -23,7 +23,7 @@
           <span class="nav-icon">◫</span><span>Dashboard</span>
         </button>
         <button class="nav-item" data-view="videos">
-          <span class="nav-icon">🎬</span><span>My Videos</span>
+          <span class="nav-icon">📁</span><span>My Files</span>
         </button>
         <button class="nav-item" data-view="upload">
           <span class="nav-icon">⬆</span><span>Upload</span>
@@ -51,21 +51,34 @@
       <section id="view-watch" class="view hidden">
         <div class="watch-topbar">
           <button id="back-to-app-btn" class="btn btn-secondary btn-sm hidden">← Back to Library</button>
-          <span class="badge-public">Shared Video</span>
+          <span class="badge-public">Shared File</span>
         </div>
 
         <div class="player-card">
-          <div class="video-wrapper">
-            <video id="main-player" controls playsinline preload="metadata"></video>
+          <div id="preview-stage" class="preview-stage">
+            <video id="main-player" class="hidden" controls playsinline preload="metadata"></video>
+            <img id="image-preview" class="image-preview hidden" alt="Image preview" />
+            <div id="audio-wrap" class="audio-wrap hidden">
+              <div class="preview-big-icon">🎵</div>
+              <audio id="audio-preview" controls></audio>
+            </div>
+            <iframe id="pdf-preview" class="pdf-preview hidden" title="PDF preview"></iframe>
+            <pre id="text-preview" class="text-preview hidden"></pre>
+            <div id="file-fallback-preview" class="file-fallback hidden">
+              <div id="file-fallback-icon" class="preview-big-icon">📦</div>
+              <p id="file-fallback-name" class="muted">Preview not available for this file type.</p>
+            </div>
           </div>
+
           <div class="player-meta">
             <div>
-              <h1 id="watch-title" class="watch-title">Loading video...</h1>
+              <h1 id="watch-title" class="watch-title">Loading file...</h1>
               <p id="watch-details" class="watch-details">—</p>
             </div>
             <div class="player-actions">
               <a id="watch-download-btn" class="btn btn-primary" download>⬇ Download Original</a>
               <button id="watch-copy-btn" class="btn btn-secondary">🔗 Copy Share Link</button>
+              <button id="watch-direct-btn" class="btn btn-secondary">📋 Direct URL</button>
             </div>
           </div>
         </div>
@@ -75,7 +88,7 @@
         <div class="card empty-state">
           <div class="empty-icon">🔒</div>
           <h2>Admin Access Required</h2>
-          <p>Sign in as the DropVault owner to upload, manage, and browse your video vault. Public share links (<code>?v=...</code>) remain accessible without an account.</p>
+          <p>Sign in as the DropVault owner to upload, manage, and browse your files. Public share links (<code>?v=...</code>) remain accessible without an account.</p>
           <button id="locked-signin-btn" class="btn btn-primary">Sign In as Owner</button>
         </div>
       </section>
@@ -84,14 +97,14 @@
         <div class="page-header">
           <div>
             <h1>Dashboard</h1>
-            <p class="subtitle">Overview of your Cloudflare R2 personal video storage</p>
+            <p class="subtitle">Overview of your Cloudflare R2 personal file storage</p>
           </div>
-          <button class="btn btn-primary" data-goto="upload">+ Upload Video</button>
+          <button class="btn btn-primary" data-goto="upload">+ Upload File</button>
         </div>
 
         <div class="stats-grid">
           <div class="stat-card">
-            <span class="stat-label">Total Videos</span>
+            <span class="stat-label">Total Files</span>
             <strong id="stat-total-videos" class="stat-value">0</strong>
             <span class="stat-sub">Stored in R2 bucket</span>
           </div>
@@ -119,14 +132,22 @@
       <section id="view-videos" class="view hidden">
         <div class="page-header">
           <div>
-            <h1>My Videos</h1>
-            <p class="subtitle">Preview, share, download, or manage your videos</p>
+            <h1>My Files</h1>
+            <p class="subtitle">Preview, share, download, or manage your files</p>
           </div>
           <button id="refresh-videos-btn" class="btn btn-secondary">↻ Refresh</button>
         </div>
 
-        <div class="toolbar">
+        <div class="toolbar toolbar-files">
           <input id="search-input" type="search" class="input" placeholder="Search by filename..." />
+          <select id="type-filter-select" class="input select">
+            <option value="all">All types</option>
+            <option value="video">Videos</option>
+            <option value="image">Images</option>
+            <option value="document">Docs &amp; JSON</option>
+            <option value="audio">Audio</option>
+            <option value="other">Other</option>
+          </select>
           <select id="sort-select" class="input select">
             <option value="newest">Newest first</option>
             <option value="oldest">Oldest first</option>
@@ -145,16 +166,16 @@
       <section id="view-upload" class="view hidden">
         <div class="page-header">
           <div>
-            <h1>Upload Video</h1>
-            <p class="subtitle">Supports MP4, MOV, WebM, MKV with multipart chunked upload</p>
+            <h1>Upload File</h1>
+            <p class="subtitle">Supports videos, images, PDF, JSON, ZIP, and any file up to 5 GB</p>
           </div>
         </div>
 
         <div class="card upload-card">
           <label id="drop-zone" class="drop-zone" for="video-file-input">
-            <input id="video-file-input" type="file" accept="video/*,.mp4,.mov,.webm,.mkv,.m4v" hidden />
+            <input id="video-file-input" type="file" hidden />
             <div class="drop-icon">☁</div>
-            <strong>Tap to choose video or drag & drop</strong>
+            <strong>Tap to choose any file or drag &amp; drop</strong>
             <span class="muted">Files &gt; 15 MB automatically use 10 MB resumable chunks</span>
           </label>
 
@@ -206,7 +227,7 @@
 
     <nav id="mobile-nav" class="mobile-nav">
       <button class="mnav-item active" data-view="dashboard"><span>◫</span><small>Dashboard</small></button>
-      <button class="mnav-item" data-view="videos"><span>🎬</span><small>Videos</small></button>
+      <button class="mnav-item" data-view="videos"><span>📁</span><small>Files</small></button>
       <button class="mnav-item" data-view="upload"><span>⬆</span><small>Upload</small></button>
       <button class="mnav-item" data-view="settings"><span>⚙</span><small>Settings</small></button>
     </nav>
