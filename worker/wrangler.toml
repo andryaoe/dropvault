@@ -7,6 +7,6 @@ binding = "VIDEOS_BUCKET"
 bucket_name = "dropvault-videos"
 
 [vars]
-# Nanti setelah GitHub Pages aktif, ganti "*" dengan "https://username.github.io"
+# CORS origin allowed to call the API (the GitHub Pages frontend).
 ALLOWED_ORIGIN = "https://andryaoe.github.io"
 PUBLIC_LIBRARY = "false"

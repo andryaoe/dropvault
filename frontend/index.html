@@ -3,8 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#0b0c10" />
-  <title>DropVault — Personal Cloud & File Hosting</title>
+  <meta name="theme-color" content="#0a0a0a" />
+  <title>DropVault — Personal Cloud &amp; File Hosting</title>
+  <meta name="description" content="DropVault is a personal file vault. Share one link for a whole collection of files." />
   <link rel="stylesheet" href="css/styles.css" />
 </head>
 <body>
@@ -19,11 +20,11 @@
       </div>
 
       <nav id="desktop-nav" class="nav-list">
-        <button class="nav-item active" data-view="dashboard">
-          <span class="nav-icon">◫</span><span>Dashboard</span>
+        <button class="nav-item active" data-view="vault">
+          <span class="nav-icon">◫</span><span>Vault</span>
         </button>
-        <button class="nav-item" data-view="videos">
-          <span class="nav-icon">📁</span><span>My Files</span>
+        <button class="nav-item" data-view="collections">
+          <span class="nav-icon">▦</span><span>Collections</span>
         </button>
         <button class="nav-item" data-view="upload">
           <span class="nav-icon">⬆</span><span>Upload</span>
@@ -48,9 +49,10 @@
     </header>
 
     <main class="main-content">
+      <!-- Public single-file share (?v=<id>) -->
       <section id="view-watch" class="view hidden">
         <div class="watch-topbar">
-          <button id="back-to-app-btn" class="btn btn-secondary btn-sm hidden">← Back to Library</button>
+          <button id="back-to-app-btn" class="btn btn-secondary btn-sm hidden">← Back to Vault</button>
           <span class="badge-public">Shared File</span>
         </div>
 
@@ -82,24 +84,73 @@
             </div>
           </div>
         </div>
+        <p class="public-footer">Shared via DropVault</p>
+      </section>
+
+      <!-- Public collection share (?c=<slug>) -->
+      <section id="view-collection" class="view hidden">
+        <div class="watch-topbar">
+          <button id="collection-back-btn" class="btn btn-secondary btn-sm hidden">← Back to Collections</button>
+          <span id="collection-badge" class="badge-public">Collection</span>
+        </div>
+
+        <div id="collection-password-card" class="card empty-state hidden">
+          <div class="empty-icon">🔒</div>
+          <h2>Password Protected</h2>
+          <p>This collection is protected. Enter the password to view and download its files.</p>
+          <form id="collection-password-form" class="password-form">
+            <input id="collection-password-input" type="password" class="input" placeholder="Collection password" required autocomplete="current-password" />
+            <p id="collection-password-error" class="error-text hidden"></p>
+            <button type="submit" class="btn btn-primary">Unlock Collection</button>
+          </form>
+        </div>
+
+        <div id="collection-content" class="hidden">
+          <div id="collection-cover" class="collection-cover hidden"></div>
+          <h1 id="collection-title" class="collection-title">Loading collection...</h1>
+          <p id="collection-description" class="collection-description"></p>
+          <p id="collection-meta" class="watch-details"></p>
+          <div class="player-actions collection-actions">
+            <button id="collection-download-all-btn" class="btn btn-primary">⬇ Download All</button>
+            <button id="collection-copy-btn" class="btn btn-secondary">🔗 Copy Share Link</button>
+          </div>
+
+          <h2 class="section-title">Files</h2>
+          <div id="collection-files" class="collection-files"></div>
+
+          <div id="collection-credits-wrap" class="hidden">
+            <h2 class="section-title">Credits &amp; Links</h2>
+            <div class="card credits-card">
+              <ul id="collection-credits" class="credits-list"></ul>
+            </div>
+          </div>
+        </div>
+
+        <div id="collection-error" class="card empty-state hidden">
+          <div class="empty-icon">🗂️</div>
+          <h2>Collection Not Found</h2>
+          <p>This link may be unpublished, expired, or no longer available.</p>
+        </div>
+        <p class="public-footer">Shared via DropVault</p>
       </section>
 
       <section id="view-locked" class="view hidden">
         <div class="card empty-state">
           <div class="empty-icon">🔒</div>
           <h2>Admin Access Required</h2>
-          <p>Sign in as the DropVault owner to upload, manage, and browse your files. Public share links (<code>?v=...</code>) remain accessible without an account.</p>
+          <p>Sign in as the DropVault owner to upload, manage, and share your files. Public share links (<code>?v=...</code> for one file, <code>?c=...</code> for a collection) remain accessible without an account.</p>
           <button id="locked-signin-btn" class="btn btn-primary">Sign In as Owner</button>
         </div>
       </section>
 
-      <section id="view-dashboard" class="view">
+      <!-- Admin: Vault (stats + all files) -->
+      <section id="view-vault" class="view">
         <div class="page-header">
           <div>
-            <h1>Dashboard</h1>
-            <p class="subtitle">Overview of your Cloudflare R2 personal file storage</p>
+            <h1>Vault</h1>
+            <p class="subtitle">All your files in Cloudflare R2 storage</p>
           </div>
-          <button class="btn btn-primary" data-goto="upload">+ Upload File</button>
+          <button class="btn btn-primary" data-goto="upload">+ Upload Files</button>
         </div>
 
         <div class="stats-grid">
@@ -107,6 +158,11 @@
             <span class="stat-label">Total Files</span>
             <strong id="stat-total-videos" class="stat-value">0</strong>
             <span class="stat-sub">Stored in R2 bucket</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">Collections</span>
+            <strong id="stat-total-collections" class="stat-value">0</strong>
+            <span class="stat-sub">One link, many files</span>
           </div>
           <div class="stat-card">
             <span class="stat-label">Storage Used</span>
@@ -120,27 +176,14 @@
           </div>
         </div>
 
-        <div class="section-block">
-          <div class="section-head">
-            <h2>Recent Uploads</h2>
-            <button class="btn-link" data-goto="videos">View all →</button>
-          </div>
-          <div id="recent-uploads-list" class="video-grid"></div>
-        </div>
-      </section>
-
-      <section id="view-videos" class="view hidden">
-        <div class="page-header">
-          <div>
-            <h1>My Files</h1>
-            <p class="subtitle">Preview, share, download, or manage your files</p>
-          </div>
-          <button id="refresh-videos-btn" class="btn btn-secondary">↻ Refresh</button>
+        <div class="section-head">
+          <h2>My Files</h2>
+          <button id="refresh-videos-btn" class="btn btn-sm btn-secondary">↻ Refresh</button>
         </div>
 
         <div class="toolbar toolbar-files">
           <input id="search-input" type="search" class="input" placeholder="Search by filename..." />
-          <select id="type-filter-select" class="input select">
+          <select id="type-filter-select" class="input select" aria-label="Filter by type">
             <option value="all">All types</option>
             <option value="video">Videos</option>
             <option value="image">Images</option>
@@ -148,7 +191,7 @@
             <option value="audio">Audio</option>
             <option value="other">Other</option>
           </select>
-          <select id="sort-select" class="input select">
+          <select id="sort-select" class="input select" aria-label="Sort files">
             <option value="newest">Newest first</option>
             <option value="oldest">Oldest first</option>
             <option value="largest">Largest size</option>
@@ -163,42 +206,133 @@
         <div id="library-container" class="video-grid"></div>
       </section>
 
+      <!-- Admin: Collections -->
+      <section id="view-collections" class="view hidden">
+        <div class="page-header">
+          <div>
+            <h1>Collections</h1>
+            <p class="subtitle">Share many files with a single link</p>
+          </div>
+          <button id="new-collection-btn" class="btn btn-primary">+ New Collection</button>
+        </div>
+        <div id="collections-container" class="collections-grid"></div>
+      </section>
+
+      <!-- Admin: Collection editor -->
+      <section id="view-collection-editor" class="view hidden">
+        <div class="page-header">
+          <div>
+            <h1 id="editor-heading">New Collection</h1>
+            <p class="subtitle" id="editor-subtitle">Group files into one shareable link</p>
+          </div>
+          <button id="editor-back-btn" class="btn btn-secondary">← Collections</button>
+        </div>
+
+        <div class="card editor-card">
+          <label class="field-label" for="editor-title">Title</label>
+          <input id="editor-title" type="text" class="input" placeholder="e.g. Level Up! The High Agency Quest" maxlength="160" />
+
+          <label class="field-label" for="editor-slug">Link slug</label>
+          <input id="editor-slug" type="text" class="input" placeholder="auto-generated from the title" />
+          <p class="muted small" id="editor-slug-hint">Your share link will be <code id="editor-link-preview">/c/your-collection</code>. The slug cannot change after the collection is created.</p>
+
+          <label class="field-label" for="editor-description">Description</label>
+          <textarea id="editor-description" class="input textarea" rows="4" placeholder="What is in this collection? This text also appears in link previews."></textarea>
+
+          <div class="editor-grid-2">
+            <div>
+              <label class="field-label" for="editor-template">Template</label>
+              <select id="editor-template" class="input select">
+                <option value="general">General</option>
+                <option value="bounty">Bounty entry</option>
+              </select>
+            </div>
+            <div>
+              <label class="field-label" for="editor-visibility">Visibility</label>
+              <select id="editor-visibility" class="input select">
+                <option value="unlisted">Unlisted — anyone with the link</option>
+                <option value="public">Public — anyone with the link</option>
+                <option value="password">Password protected</option>
+                <option value="expiring">Expiring link</option>
+              </select>
+            </div>
+          </div>
+
+          <div id="editor-password-wrap" class="hidden">
+            <label class="field-label" for="editor-password">Collection password</label>
+            <input id="editor-password" type="password" class="input" placeholder="Set a password" autocomplete="new-password" />
+            <p class="muted small" id="editor-password-hint">Visitors must enter this password to open the collection page.</p>
+          </div>
+
+          <div id="editor-expiry-wrap" class="hidden">
+            <label class="field-label" for="editor-expires">Link expires at</label>
+            <input id="editor-expires" type="datetime-local" class="input" />
+            <p class="muted small">After this time the share link stops working. Your files stay in the vault.</p>
+          </div>
+
+          <label class="field-label" for="editor-credits">Credits &amp; links</label>
+          <textarea id="editor-credits" class="input textarea" rows="3" placeholder="One per line: Label | https://example.com"></textarea>
+          <p class="muted small">Shown as clickable links on the public collection page. Useful for bounty attribution.</p>
+
+          <label class="field-label" for="editor-cover">Cover file</label>
+          <select id="editor-cover" class="input select">
+            <option value="">No cover</option>
+          </select>
+          <p class="muted small">The cover is used as the link-preview (Open Graph) image.</p>
+
+          <div class="editor-files-head">
+            <h2 class="section-title">Files in this collection</h2>
+            <span id="editor-files-count" class="status-pill">0 files</span>
+          </div>
+          <div id="editor-files" class="editor-files"></div>
+
+          <h2 class="section-title">Add files from your vault</h2>
+          <input id="editor-add-search" type="search" class="input" placeholder="Search vault files..." />
+          <div id="editor-add-files" class="editor-add-files"></div>
+
+          <label class="publish-toggle">
+            <input id="editor-published" type="checkbox" />
+            <span><strong>Published</strong><small>Only published collections open from their share link.</small></span>
+          </label>
+
+          <p id="editor-error" class="error-text hidden"></p>
+
+          <div class="editor-actions">
+            <button id="editor-save-btn" class="btn btn-primary">Save Collection</button>
+            <button id="editor-copy-link-btn" class="btn btn-secondary hidden">🔗 Copy Share Link</button>
+            <button id="editor-preview-btn" class="btn btn-secondary hidden">Preview</button>
+            <button id="editor-delete-btn" class="btn btn-danger hidden">Delete Collection</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Admin: Bulk upload -->
       <section id="view-upload" class="view hidden">
         <div class="page-header">
           <div>
-            <h1>Upload File</h1>
-            <p class="subtitle">Supports videos, images, PDF, JSON, ZIP, and any file up to 5 GB</p>
+            <h1>Upload Files</h1>
+            <p class="subtitle">Add many files at once — videos, images, PDF, JSON, ZIP, anything up to 5 GB each</p>
           </div>
         </div>
 
         <div class="card upload-card">
           <label id="drop-zone" class="drop-zone" for="video-file-input">
-            <input id="video-file-input" type="file" hidden />
+            <input id="video-file-input" type="file" multiple hidden />
             <div class="drop-icon">☁</div>
-            <strong>Tap to choose any file or drag &amp; drop</strong>
-            <span class="muted">Files &gt; 15 MB automatically use 10 MB resumable chunks</span>
+            <strong>Tap to choose files or drag &amp; drop them here</strong>
+            <span class="muted">You can select many files at once. Files &gt; 15 MB automatically use 10 MB resumable chunks.</span>
           </label>
 
-          <div id="upload-file-info" class="file-meta hidden">
-            <div class="file-meta-row">
-              <div>
-                <strong id="upload-filename">—</strong>
-                <div id="upload-filesize" class="muted">—</div>
-              </div>
-              <span id="upload-status-pill" class="status-pill">Ready</span>
+          <div id="upload-queue-wrap" class="hidden">
+            <div class="section-head upload-queue-head">
+              <h2>Upload Queue</h2>
+              <span id="upload-queue-summary" class="status-pill">0 files</span>
             </div>
-
-            <div class="progress-wrap">
-              <div class="progress-bar"><div id="upload-progress-fill" class="progress-fill"></div></div>
-              <div class="progress-stats">
-                <span id="upload-percent">0%</span>
-                <span id="upload-speed">—</span>
-              </div>
-            </div>
-
+            <div id="upload-queue" class="upload-queue"></div>
             <div class="upload-actions">
               <button id="start-upload-btn" class="btn btn-primary">Start Upload</button>
-              <button id="cancel-upload-btn" class="btn btn-danger hidden">Cancel Upload</button>
+              <button id="clear-queue-btn" class="btn btn-secondary">Clear Finished</button>
+              <button id="queue-to-collection-btn" class="btn btn-secondary hidden">Create Collection From Uploaded Files</button>
             </div>
           </div>
         </div>
@@ -215,7 +349,7 @@
         <div class="card settings-card">
           <label class="field-label" for="api-url-input">Cloudflare Worker API URL</label>
           <input id="api-url-input" type="url" class="input" placeholder="https://dropvault-api.your-subdomain.workers.dev" />
-          <p class="muted small">Saved locally in your browser. Never paste API tokens or R2 keys here.</p>
+          <p class="muted small">Saved locally in your browser. Collection share links (<code>/c/...</code>) are served from this Worker so link previews carry the right title, description, and cover image. Never paste API tokens or R2 keys here.</p>
           <div class="settings-actions">
             <button id="save-settings-btn" class="btn btn-primary">Save Endpoint</button>
             <button id="test-api-btn" class="btn btn-secondary">Test Connection</button>
@@ -225,11 +359,19 @@
       </section>
     </main>
 
+    <!-- Selection action bar (admin, above the bottom navigation) -->
+    <div id="selection-bar" class="selection-bar hidden">
+      <strong id="selection-count">0 selected</strong>
+      <button id="selection-collection-btn" class="btn btn-sm btn-primary">Add to Collection</button>
+      <button id="selection-delete-btn" class="btn btn-sm btn-danger">Delete Selected</button>
+      <button id="selection-clear-btn" class="btn btn-sm btn-secondary">Clear</button>
+    </div>
+
     <nav id="mobile-nav" class="mobile-nav">
-      <button class="mnav-item active" data-view="dashboard"><span>◫</span><small>Dashboard</small></button>
-      <button class="mnav-item" data-view="videos"><span>📁</span><small>Files</small></button>
-      <button class="mnav-item" data-view="upload"><span>⬆</span><small>Upload</small></button>
-      <button class="mnav-item" data-view="settings"><span>⚙</span><small>Settings</small></button>
+      <button class="mnav-item active" data-view="vault"><span class="mnav-icon">◫</span><small>Vault</small></button>
+      <button class="mnav-item" data-view="collections"><span class="mnav-icon">▦</span><small>Collections</small></button>
+      <button class="mnav-item mnav-upload" data-view="upload"><span class="mnav-upload-btn">⬆</span><small>Upload</small></button>
+      <button class="mnav-item" data-view="settings"><span class="mnav-icon">⚙</span><small>Settings</small></button>
     </nav>
   </div>
 
@@ -246,6 +388,31 @@
           <button type="submit" id="submit-login-btn" class="btn btn-primary">Sign In</button>
         </div>
       </form>
+    </div>
+  </div>
+
+  <div id="confirm-modal" class="modal hidden">
+    <div class="modal-backdrop"></div>
+    <div class="modal-dialog card">
+      <h2 id="confirm-title">Are you sure?</h2>
+      <p id="confirm-body" class="muted confirm-body"></p>
+      <div class="modal-actions">
+        <button type="button" id="confirm-cancel-btn" class="btn btn-secondary">Cancel</button>
+        <button type="button" id="confirm-ok-btn" class="btn btn-danger-solid">Delete</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="add-to-collection-modal" class="modal hidden">
+    <div class="modal-backdrop"></div>
+    <div class="modal-dialog card">
+      <h2>Add to Collection</h2>
+      <p class="muted" id="add-to-collection-subtitle">Choose a collection for the selected files.</p>
+      <div id="add-to-collection-list" class="pick-list"></div>
+      <div class="modal-actions">
+        <button type="button" id="add-to-collection-new-btn" class="btn btn-primary">+ New Collection</button>
+        <button type="button" id="add-to-collection-cancel-btn" class="btn btn-secondary">Cancel</button>
+      </div>
     </div>
   </div>
 

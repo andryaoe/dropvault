@@ -15,7 +15,7 @@ export function getCorsHeaders(request, env) {
   return {
     "Access-Control-Allow-Origin": allowOrigin,
     "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
-    "Access-Control-Allow-Headers": "Content-Type, Authorization, Range, X-File-Name, X-File-Type, X-Has-Thumb",
+    "Access-Control-Allow-Headers": "Content-Type, Authorization, Range, X-File-Name, X-File-Type, X-Has-Thumb, X-Collection-Password",
     "Access-Control-Expose-Headers": "Content-Length, Content-Range, Accept-Ranges, Content-Disposition",
     "Access-Control-Max-Age": "86400",
     "Vary": "Origin"
